@@ -1,0 +1,2363 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>Control Y Trazabilidad Inventarios Maternidad</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    /* Tipografía y base visual sobria tipo Agriness corporativo */
+    body {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+
+    /* Cuadrícula de 11 columnas en escritorio para las 88 parideras */
+    .grilla-parideras {
+      display: grid;
+      grid-template-columns: repeat(11, minmax(0, 1fr));
+      gap: 0.55rem;
+    }
+
+    @media (max-width: 1180px) {
+      .grilla-parideras {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 720px) {
+      .grilla-parideras {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 460px) {
+      .grilla-parideras {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    /* Ocultar flechas nativas de input number para digitación rápida */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    .celda-paridera {
+      border-radius: 0.75rem;
+      padding: 0.45rem;
+      border-width: 1.5px;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
+    }
+
+    .celda-paridera:focus-within {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 14px -4px rgba(15, 23, 42, 0.18);
+    }
+
+    .celda-input {
+      width: 100%;
+      text-align: center;
+      font-weight: 800;
+      font-size: 0.95rem;
+      border-radius: 0.5rem;
+      padding: 0.35rem 0.25rem;
+      border: 1px solid #cbd5e1;
+      background-color: #ffffff;
+      color: #0f172a;
+      outline: none;
+    }
+
+    .celda-input:focus {
+      border-color: #1d4ed8;
+      box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.18);
+    }
+
+    /* Transición del menú lateral deslizable */
+    #drawer-panel {
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #drawer-backdrop.open #drawer-panel {
+      transform: translateX(0);
+    }
+
+    #drawer-backdrop:not(.open) #drawer-panel {
+      transform: translateX(-100%);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Notificación flotante de acciones (abajo a la derecha) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- Menú lateral deslizable hacia un lado -->
+  <div id="drawer-backdrop" class="fixed inset-0 z-40 hidden bg-slate-950/55 backdrop-blur-[1px]">
+    <aside id="drawer-panel" class="w-80 max-w-[88vw] h-full bg-slate-900 text-slate-100 flex flex-col justify-between overflow-y-auto shadow-2xl border-r border-slate-800">
+      <div class="p-4 space-y-5">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div>
+            <p class="text-[11px] uppercase tracking-wider font-bold text-sky-400">Menú Principal</p>
+            <h2 class="text-base font-extrabold text-white">Maternidad · 12 Salas</h2>
+          </div>
+          <button type="button" id="btn-cerrar-menu" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">
+            Cerrar ✕
+          </button>
+        </div>
+
+        <!-- Navegación de vistas -->
+        <div class="space-y-1.5">
+          <p class="text-[11px] uppercase tracking-wider font-bold text-slate-400 px-1">Vistas del Sistema</p>
+          <button type="button" data-view="parideras" class="nav-view-btn w-full text-left px-3 py-2.5 rounded-xl text-sm font-bold bg-sky-600 text-white">
+1. Inventario
+          </button>
+          <button type="button" data-view="subir" class="nav-view-btn w-full text-left px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-slate-800">
+2. Agregar Inventario
+          </button>
+          <button type="button" data-view="historial" class="nav-view-btn w-full text-left px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-slate-800">
+3. Historial y Cierres
+          </button>
+          <button type="button" data-view="traslados" class="nav-view-btn w-full text-left px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-slate-800">
+4. Traslados
+          </button>
+          <button type="button" data-view="configuracion" class="nav-view-btn w-full text-left px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-slate-800">
+5. Configuración de Lotes
+          </button>
+        </div>
+
+        <!-- Selección rápida de sala -->
+        <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700/80 space-y-2">
+          <label for="menu-sala-select" class="block text-xs font-bold uppercase tracking-wider text-slate-300">
+            Sala Activa
+          </label>
+          <select id="menu-sala-select" class="w-full rounded-lg bg-slate-950 border border-slate-700 text-white text-sm font-bold px-3 py-2 focus:outline-none focus:border-sky-500"></select>
+          <p id="menu-estado-conexion" class="text-[11px] text-emerald-400 font-semibold">
+            ● En línea
+          </p>
+        </div>
+
+        <!-- Descargas Excel y Respaldo -->
+        <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700/80 space-y-2">
+          <p class="text-xs font-extrabold uppercase tracking-wider text-slate-200">Reportes y Respaldo</p>
+          <button type="button" id="btn-descargar-maternidad" class="w-full py-2 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">
+            Descargar Inventario Maternidad (.xls)
+          </button>
+          <button type="button" id="btn-cerrar-corte-maternidad" class="w-full py-2 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-extrabold transition">
+            Cerrar Corte de Maternidad
+          </button>
+          <button type="button" id="btn-descargar-sala" class="w-full py-2 px-3 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold transition">
+            Descargar Sala Actual (.xls)
+          </button>
+          <button type="button" id="btn-exportar-json" class="w-full py-2 px-3 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold transition">
+            Respaldo JSON
+          </button>
+        </div>
+      </div>
+
+      <div class="p-3.5 border-t border-slate-800 text-[11px] text-slate-400 space-y-1">
+        <p class="font-semibold text-slate-300">Almacenamiento y sincronización:</p>
+        <p>Guarda local en <code class="text-sky-300">localStorage</code> sin conexión y sincroniza en nube con <code class="text-sky-300">Firestore</code>.</p>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Encabezado superior sobrio -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-[1440px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <button type="button" id="btn-abrir-menu" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-sm font-extrabold border border-slate-700 transition">
+          ☰ Menú
+        </button>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">
+            Control Y Trazabilidad Inventarios Maternidad
+          </h1>
+          <p class="text-xs text-slate-300">
+            Control de Inventarios Porcicultura S1
+          </p>
+        </div>
+      </div>
+
+      <!-- Fecha y hora en vivo -->
+      <div class="flex items-center gap-2.5">
+        <span id="badge-sync" class="hidden px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-200 border border-amber-400/40">
+          Pendiente sync
+        </span>
+        <div id="reloj-en-vivo" class="px-3.5 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs sm:text-sm font-bold text-sky-200 tabular-nums">
+          Cargando hora...
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenido principal -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 py-5 space-y-5">
+    <!-- VISTA 1: PARIDERAS Y CONTEO -->
+    <section id="view-parideras" class="space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- Columna izquierda: Sala + Maternidad -->
+        <div class="lg:col-span-8 space-y-5">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Maternidad</h2>
+                  <span id="badge-sala-lote" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-slate-900 text-white">
+                    SALA 1 · LOTE: —
+                  </span>
+                </div>
+                <p class="text-xs text-slate-500 mt-0.5">
+                  Digita la cantidad de lechones en cada paridera .
+                </p>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <label for="sala-rapida-select" class="text-xs font-bold text-slate-600">Sala:</label>
+                <select id="sala-rapida-select" class="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs sm:text-sm font-extrabold text-slate-900 focus:outline-none focus:border-sky-600"></select>
+                <button type="button" id="btn-poner-ceros" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold border border-slate-300 transition">
+                  Poner vacías en 0
+                </button>
+              </div>
+            </div>
+
+            <!-- Leyenda simple de estados -->
+            <div class="flex flex-wrap items-center gap-4 text-xs font-semibold text-slate-600">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-sm bg-emerald-600 inline-block"></span> Con lechones (&gt;0)
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-sm bg-slate-400 inline-block"></span> Cero (0)
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-sm bg-rose-600 inline-block"></span> Vacía / Sin dato
+              </span>
+            </div>
+
+            <!-- Grilla de 88 parideras sin numeración en cada cuadro -->
+            <div id="grilla-parideras" class="grilla-parideras"></div>
+
+            <!-- Resumen rápido de la sala -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-100">
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <p class="text-[11px] font-bold uppercase text-slate-500">Nacidos Vivos </p>
+                <p id="resumen-nv" class="text-lg font-extrabold text-slate-900 mt-0.5">0</p>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <p class="text-[11px] font-bold uppercase text-slate-500">Mortalidad </p>
+                <p id="resumen-mtl" class="text-lg font-extrabold text-slate-900 mt-0.5">0</p>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <p class="text-[11px] font-bold uppercase text-slate-500">Cantidad Registrada </p>
+                <p id="resumen-comparar" class="text-lg font-extrabold text-sky-700 mt-0.5">0</p>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-900 text-white">
+                <p class="text-[11px] font-bold uppercase text-slate-300">Total Lechones</p>
+                <p id="resumen-total-lechones" class="text-lg font-extrabold text-white mt-0.5">0</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cierre / Comparación de Inventario de la sala activa -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h3 class="text-base font-extrabold text-slate-900">Cierre de Inventario</h3>
+                <p class="text-xs text-slate-500">
+                  Compara el conteo físico en parideras contra (NV - MTL) y registra fecha, hora y responsable.
+                </p>
+              </div>
+              <span id="badge-diferencia-sala" class="px-3 py-1 rounded-full text-xs font-extrabold bg-slate-100 text-slate-800 border border-slate-300">
+                Diferencia: 0
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <p class="text-xs font-bold text-slate-500">Inventario Físico</p>
+                <p id="cierre-fisico" class="text-2xl font-black text-slate-900 mt-1">0</p>
+                <p id="cierre-parideras-estado" class="text-[11px] text-slate-500 mt-0.5">0 / 88 diligenciadas</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <p class="text-xs font-bold text-slate-500">Inventario Registrado </p>
+                <p id="cierre-registrado" class="text-2xl font-black text-sky-700 mt-1">0</p>
+                <p id="cierre-traslados-info" class="text-[11px] text-slate-500 mt-0.5">Traslados netos: 0</p>
+              </div>
+              <div id="card-diferencia-cierre" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <p class="text-xs font-bold text-slate-500">Diferencia</p>
+                <p id="cierre-diferencia" class="text-2xl font-black text-slate-900 mt-1">0</p>
+                <p id="cierre-diagnostico" class="text-[11px] font-semibold text-slate-600 mt-0.5">Avance</p>
+              </div>
+            </div>
+
+            <form id="form-cierre" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end pt-1">
+              <div class="sm:col-span-5">
+                <label for="responsable-cierre-input" class="block text-xs font-extrabold text-slate-700 mb-1">
+                  Responsable de Inventario *
+                </label>
+                <input type="text" id="responsable-cierre-input" placeholder="Ej. Nombre y apellido" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:border-sky-600" />
+              </div>
+              <div class="sm:col-span-4">
+                <label for="observacion-cierre-input" class="block text-xs font-extrabold text-slate-700 mb-1">
+                  Observación / Nota
+                </label>
+                <input type="text" id="observacion-cierre-input" placeholder="Opcional" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:border-sky-600" />
+              </div>
+              <div class="sm:col-span-3">
+                <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-extrabold transition shadow-sm">
+                  Cerrar Inventario
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Columna derecha: Dashboard de Inventario Registrado vs Inventario Físico -->
+        <aside class="lg:col-span-4 space-y-5">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h2 class="text-base font-extrabold text-slate-900">Dashboard Inventario</h2>
+                <p id="dash-subtitulo" class="text-xs text-slate-500">Inventario · Sala 1</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-sky-50 text-sky-700 border border-sky-200">
+                En Linea
+              </span>
+            </div>
+
+            <!-- Comparación visual principal: Registrado vs Físico + Avance -->
+            <div class="grid grid-cols-12 gap-3 items-stretch">
+              <div class="col-span-5 p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between">
+                <div class="flex items-center justify-between text-[11px] font-extrabold text-slate-600">
+                  <span>Registrado-Fisico</span>
+                  <span id="dash-pct-comparacion" class="text-slate-900">0%</span>
+                </div>
+                <div class="h-32 flex items-end justify-center gap-4 my-2 px-1">
+                  <div class="flex flex-col items-center h-full justify-end w-9">
+                    <div id="barra-registrado" class="w-7 rounded-t-md bg-slate-500 transition-all duration-300" style="height: 8%;"></div>
+                    <span class="text-[10px] font-bold text-slate-600 mt-1">Reg.</span>
+                  </div>
+                  <div class="flex flex-col items-center h-full justify-end w-9">
+                    <div id="barra-fisico" class="w-7 rounded-t-md bg-sky-700 transition-all duration-300" style="height: 8%;"></div>
+                    <span class="text-[10px] font-bold text-slate-700 mt-1">Físico</span>
+                  </div>
+                </div>
+                <p id="dash-ratio-reg-fis" class="text-center text-xs font-extrabold text-slate-800 border-t border-slate-200 pt-1.5 tabular-nums">
+                  Reg: 0 · Fís: 0
+                </p>
+              </div>
+
+              <div class="col-span-4 p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between">
+                <div class="flex items-center justify-between text-[11px] font-extrabold text-slate-600">
+                  <span>PAR</span>
+                  <span id="dash-pct-parideras" class="text-slate-900">0%</span>
+                </div>
+                <div class="h-32 flex items-end justify-center gap-3 my-2 px-1">
+                  <div class="flex flex-col items-center h-full justify-end w-8">
+                    <div id="barra-ok" class="w-6 rounded-t-md bg-emerald-600 transition-all duration-300" style="height: 6%;"></div>
+                    <span class="text-[10px] font-bold text-slate-600 mt-1">OK</span>
+                  </div>
+                  <div class="flex flex-col items-center h-full justify-end w-8">
+                    <div id="barra-vacias" class="w-6 rounded-t-md bg-rose-600 transition-all duration-300" style="height: 6%;"></div>
+                    <span class="text-[10px] font-bold text-slate-600 mt-1">Vac.</span>
+                  </div>
+                </div>
+                <p id="dash-ratio-parideras" class="text-center text-[11px] font-extrabold text-slate-800 border-t border-slate-200 pt-1.5 tabular-nums">
+                  0 OK · 88 Vac.
+                </p>
+              </div>
+
+              <div class="col-span-3 p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col items-center justify-between text-center">
+                <span class="text-[10px] font-extrabold uppercase tracking-wide text-slate-500">AVANCE</span>
+                <div class="my-auto w-full space-y-1.5">
+                  <div class="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
+                    <div id="barra-avance" class="h-full bg-sky-700 transition-all duration-300" style="width: 0%;"></div>
+                  </div>
+                  <p id="dash-diferencia-valor" class="text-sm font-black text-slate-900 tabular-nums">0</p>
+                </div>
+                <span id="dash-diferencia-texto" class="text-[10px] font-bold text-slate-600">% Avance</span>
+              </div>
+            </div>
+
+            <!-- Indicadores secundarios -->
+            <div class="grid grid-cols-2 gap-3">
+              <div class="p-3 rounded-xl border border-slate-200 bg-white">
+                <p class="text-[11px] font-bold text-slate-500">Nacidos Vivos</p>
+                <p id="dash-nv" class="text-xl font-black text-slate-900 mt-0.5 tabular-nums">0</p>
+              </div>
+              <div class="p-3 rounded-xl border border-slate-200 bg-white">
+                <p class="text-[11px] font-bold text-slate-500">Mortalidad Lactancia</p>
+                <p id="dash-mtl" class="text-xl font-black text-slate-900 mt-0.5 tabular-nums">0</p>
+              </div>
+              <div class="p-3 rounded-xl border border-slate-200 bg-white">
+                <p class="text-[11px] font-bold text-slate-500">Cierres registrados</p>
+                <p id="dash-cierres" class="text-xl font-black text-slate-900 mt-0.5 tabular-nums">0</p>
+              </div>
+              <div class="p-3 rounded-xl border border-slate-200 bg-white">
+                <p class="text-[11px] font-bold text-slate-500">Traslados realizados</p>
+                <p id="dash-traslados" class="text-xl font-black text-slate-900 mt-0.5 tabular-nums">0</p>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- VISTA 2: SUBIR INVENTARIO Y TRAZABILIDAD (NV - MTL) -->
+    <section id="view-subir" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">Subir Inventario </h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Selecciona la sala (1 al 12), define el lote ,  registra Nacidos Vivos y Mortalidad en Lactancia.
+            </p>
+          </div>
+          <button type="button" data-view="parideras" class="nav-view-btn px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold border border-slate-300">
+            Ir a Inventarios →
+          </button>
+        </div>
+
+        <form id="form-subir-inventario" class="space-y-5">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+            <div class="md:col-span-3 p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+              <label for="subir-sala" class="block text-xs font-extrabold uppercase text-slate-700">1. Sala</label>
+              <select id="subir-sala" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-extrabold text-slate-900"></select>
+              <p class="text-[11px] text-slate-500">Solo 1 lote activo por sala</p>
+            </div>
+
+            <div class="md:col-span-5 p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+              <label for="subir-lote" class="block text-xs font-extrabold uppercase text-slate-700">2. Lote </label>
+              <input type="text" id="subir-lote" placeholder="Ej. SC***" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-extrabold text-slate-900" />
+              <p id="subir-aviso-lote" class="text-[11px] font-semibold text-sky-700">
+                Sala sin lote activo. Se creará 1 lote para Sala 1.
+              </p>
+            </div>
+
+            <div class="md:col-span-4 p-4 rounded-xl bg-slate-900 text-white flex flex-col justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">A Inventariar </span>
+              <p id="preview-comparar" class="text-3xl font-black text-white my-1 tabular-nums">0</p>
+              <p id="preview-formula" class="text-xs text-slate-300 tabular-nums">0 - 0 = 0</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+              <label for="subir-nv" class="block text-xs font-extrabold uppercase text-slate-700">Nacidos Vivos </label>
+              <input type="number" id="subir-nv" min="0" step="1" value="0" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base font-extrabold text-slate-900 disabled:bg-slate-100 disabled:text-slate-500" />
+              <p id="ayuda-subir-nv" class="text-[11px] text-slate-500">Ingresa la Cantidad Inicial de Nacidos Vivos del Lote</p>
+            </div>
+
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+              <label id="label-subir-mtl" for="subir-mtl" class="block text-xs font-extrabold uppercase text-slate-700">
+                 Mortalidad en Lactancia
+              </label>
+              <input type="number" id="subir-mtl" min="0" step="1" value="0" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base font-extrabold text-slate-900" />
+              <p id="ayuda-subir-mtl" class="text-[11px] text-slate-500">Ingresa la mortalidad en lactancia</p>
+            </div>
+          </div>
+
+          <!-- Alerta lateral / de validación cuando aplica -->
+          <div id="alerta-subir-vivo" class="hidden p-3.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 text-xs font-bold"></div>
+
+          <div class="flex flex-wrap items-center justify-end gap-3 pt-2">
+            <button type="submit" class="px-5 py-3 rounded-xl bg-sky-700 hover:bg-sky-600 text-white text-sm font-extrabold shadow-sm transition">
+              Guardar Inventario y Lote
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- VISTA 3: HISTORIAL DE CIERRES Y COMPARACIONES -->
+    <section id="view-historial" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">Historial de Cierres de Inventarios</h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Registro de Inventarios de Maternidad Sitios 1.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="btn-exportar-csv" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-extrabold transition">
+              Exportar Cierres (CSV)
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="min-w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="border-b border-slate-200 bg-slate-50 text-slate-600 font-extrabold uppercase text-[11px]">
+                <th class="py-2.5 px-3">Fecha y Hora</th>
+                <th class="py-2.5 px-3">Realizado por</th>
+                <th class="py-2.5 px-3">Sala</th>
+                <th class="py-2.5 px-3">Lote</th>
+                <th class="py-2.5 px-3 text-right">NV</th>
+                <th class="py-2.5 px-3 text-right">MTL</th>
+                <th class="py-2.5 px-3 text-right">A Comparar (NV-MTL)</th>
+                <th class="py-2.5 px-3 text-right">Saldo Físico</th>
+                <th class="py-2.5 px-3 text-right">Diferencia</th>
+                <th class="py-2.5 px-3">Estado</th>
+                <th class="py-2.5 px-3">Observaciones</th>
+                <th class="py-2.5 px-3 text-center">Descargar</th>
+              </tr>
+            </thead>
+            <tbody id="historial-cierres-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISTA 4: TRASLADOS ENTRE SALAS -->
+    <section id="view-traslados" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5">
+        <div class="border-b border-slate-100 pb-4">
+          <h2 class="text-lg font-extrabold text-slate-900">Traslado de Lechones Entre Salas</h2>
+          <p class="text-xs text-slate-500 mt-0.5">
+            Indica de la cantidad, ubicacion y responsable del movimiento.
+          </p>
+        </div>
+
+        <form id="form-traslado" class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+          <div class="md:col-span-3">
+            <label for="traslado-origen" class="block text-xs font-extrabold uppercase text-slate-700 mb-1">Salida</label>
+            <select id="traslado-origen" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-900"></select>
+          </div>
+          <div class="md:col-span-3">
+            <label for="traslado-destino" class="block text-xs font-extrabold uppercase text-slate-700 mb-1">Ingreso</label>
+            <select id="traslado-destino" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-900"></select>
+          </div>
+          <div class="md:col-span-2">
+            <label for="traslado-cantidad" class="block text-xs font-extrabold uppercase text-slate-700 mb-1">Cantidad</label>
+            <input type="number" id="traslado-cantidad" min="1" step="1" placeholder="Ej. 25" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-extrabold text-slate-900" />
+          </div>
+          <div class="md:col-span-2">
+            <label for="traslado-responsable" class="block text-xs font-extrabold uppercase text-slate-700 mb-1">Responsable</label>
+            <input type="text" id="traslado-responsable" placeholder="Quien realiza" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-900" />
+          </div>
+          <div class="md:col-span-2">
+            <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-sky-700 hover:bg-sky-600 text-white text-sm font-extrabold transition">
+              Registrar Traslado
+            </button>
+          </div>
+          <div class="md:col-span-12">
+            <label for="traslado-motivo" class="block text-xs font-extrabold uppercase text-slate-700 mb-1">Observación / Motivo</label>
+            <input type="text" id="traslado-motivo" placeholder="Opcional" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-900" />
+          </div>
+        </form>
+
+        <div class="pt-4 border-t border-slate-100 space-y-3">
+          <h3 class="text-sm font-extrabold text-slate-900 uppercase tracking-wider">Historial de Traslados</h3>
+          <div class="overflow-x-auto">
+            <table class="min-w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="border-b border-slate-200 bg-slate-50 text-slate-600 font-extrabold uppercase text-[11px]">
+                  <th class="py-2.5 px-3">Fecha y Hora</th>
+                  <th class="py-2.5 px-3">Quién Realiza</th>
+                  <th class="py-2.5 px-3">Salida</th>
+                  <th class="py-2.5 px-3">Entrada</th>
+                  <th class="py-2.5 px-3 text-right">Cantidad</th>
+                  <th class="py-2.5 px-3">Observación</th>
+                </tr>
+              </thead>
+              <tbody id="historial-traslados-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISTA 5: CONFIGURACIÓN DE LOTES -->
+    <section id="view-configuracion" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">Configuración de Lotes Maternidad</h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Cada sala admite solo 1 lote activo. Desde aquí puedes editar el lote o eliminar un lote creado para liberar la sala.
+            </p>
+          </div>
+          <button type="button" id="btn-limpiar-todo" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold transition">
+            Limpiar Todos los Datos
+          </button>
+        </div>
+
+        <div id="lista-lotes-config" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const NUM_SALAS = 12;
+      const NUM_PARIDERAS = 88;
+      const STORAGE_KEY = 'control_parideras_maternidad_v4';
+
+      function crearEstadoInicial() {
+        const pariderasPorSala = {};
+        for (let i = 1; i <= NUM_SALAS; i++) {
+          pariderasPorSala[`Sala ${i}`] = Array(NUM_PARIDERAS).fill('');
+        }
+        return {
+          salaActiva: 'Sala 1',
+          vistaActiva: 'parideras',
+          loteActual: '',
+          nv: 0,
+          mtl: 0,
+          lotesCatalogo: {},
+          pariderasPorSala,
+          traslados: [],
+          cierres: [],
+          pendientesSync: 0,
+          updatedAt: 0
+        };
+      }
+
+      let state = cargarEstado();
+      let aplicarEstadoRemoto = null;
+
+      function cargarEstado() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return crearEstadoInicial();
+          const parsed = JSON.parse(raw);
+          const base = crearEstadoInicial();
+          const merged = {
+            ...base,
+            ...parsed,
+            lotesCatalogo: parsed.lotesCatalogo && typeof parsed.lotesCatalogo === 'object' ? parsed.lotesCatalogo : {},
+            pariderasPorSala: { ...base.pariderasPorSala, ...(parsed.pariderasPorSala || {}) },
+            traslados: Array.isArray(parsed.traslados) ? parsed.traslados : [],
+            cierres: Array.isArray(parsed.cierres) ? parsed.cierres : [],
+            pendientesSync: Number(parsed.pendientesSync) || 0,
+            updatedAt: Number(parsed.updatedAt) || 0
+          };
+          for (let i = 1; i <= NUM_SALAS; i++) {
+            const nombre = `Sala ${i}`;
+            if (!Array.isArray(merged.pariderasPorSala[nombre]) || merged.pariderasPorSala[nombre].length !== NUM_PARIDERAS) {
+              merged.pariderasPorSala[nombre] = Array(NUM_PARIDERAS).fill('');
+            }
+          }
+          return merged;
+        } catch (err) {
+          console.error('Error al cargar estado:', err);
+          return crearEstadoInicial();
+        }
+      }
+
+      function guardarEstado(skipCloud = false) {
+        try {
+          state.updatedAt = Date.now();
+          if (!navigator.onLine) {
+            state.pendientesSync = 1;
+          }
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          if (!skipCloud && navigator.onLine && window.__maternidadFirestoreSync) {
+            window.__maternidadFirestoreSync.pushState(state);
+          }
+        } catch (err) {
+          console.error('Error al guardar en localStorage:', err);
+        }
+      }
+
+      aplicarEstadoRemoto = function (remoteData) {
+        if (!remoteData || typeof remoteData !== 'object') return;
+        const remoteTs = Number(remoteData.updatedAt) || 0;
+        const localTs = Number(state.updatedAt) || 0;
+        if (remoteTs <= localTs && state.pendientesSync === 0) return;
+
+        const salaPrevia = state.salaActiva;
+        const vistaPrevia = state.vistaActiva;
+
+        state = {
+          ...crearEstadoInicial(),
+          ...remoteData,
+          salaActiva: remoteData.pariderasPorSala?.[salaPrevia] ? salaPrevia : (remoteData.salaActiva || 'Sala 1'),
+          vistaActiva: vistaPrevia || 'parideras',
+          lotesCatalogo: remoteData.lotesCatalogo && typeof remoteData.lotesCatalogo === 'object' ? remoteData.lotesCatalogo : {},
+          pariderasPorSala: { ...crearEstadoInicial().pariderasPorSala, ...(remoteData.pariderasPorSala || {}) },
+          traslados: Array.isArray(remoteData.traslados) ? remoteData.traslados : [],
+          cierres: Array.isArray(remoteData.cierres) ? remoteData.cierres : [],
+          pendientesSync: 0,
+          updatedAt: remoteTs || Date.now()
+        };
+
+        for (let i = 1; i <= NUM_SALAS; i++) {
+          const nombre = `Sala ${i}`;
+          if (!Array.isArray(state.pariderasPorSala[nombre]) || state.pariderasPorSala[nombre].length !== NUM_PARIDERAS) {
+            state.pariderasPorSala[nombre] = Array(NUM_PARIDERAS).fill('');
+          }
+        }
+
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        sincronizarCamposDesdeEstado();
+        renderizarGrillaParideras();
+        recalcularTodo();
+        if (state.vistaActiva === 'historial') renderizarHistorial();
+        if (state.vistaActiva === 'traslados') renderizarTraslados();
+        if (state.vistaActiva === 'configuracion') renderizarConfiguracionLotes();
+        if (state.vistaActiva === 'subir') previsualizarSubida();
+        actualizarEstadoConexion();
+      };
+
+      window.__maternidadApplyRemoteState = aplicarEstadoRemoto;
+
+      function mostrarToast(mensaje, tipo = 'info') {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+
+        const estilos = {
+          success: 'bg-emerald-900 text-emerald-50 border-emerald-500',
+          error: 'bg-rose-900 text-rose-50 border-rose-500',
+          warning: 'bg-amber-900 text-amber-50 border-amber-500',
+          info: 'bg-slate-900 text-white border-sky-500'
+        };
+
+        const toast = document.createElement('div');
+        toast.className = `pointer-events-auto px-4 py-3 rounded-xl border-l-4 shadow-xl text-xs sm:text-sm font-bold ${estilos[tipo] || estilos.info}`;
+        toast.textContent = mensaje;
+        container.appendChild(toast);
+
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transition = 'opacity 0.25s ease';
+          setTimeout(() => toast.remove(), 260);
+        }, 3400);
+      }
+
+      function formatearFechaHora(date = new Date()) {
+        return date.toLocaleString('es-CO', {
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: true
+        });
+      }
+
+      function actualizarRelojEnVivo() {
+        const relojEl = document.getElementById('reloj-en-vivo');
+        if (relojEl) {
+          relojEl.textContent = formatearFechaHora(new Date());
+        }
+      }
+
+      function enviarNotificacionDispositivo(titulo, cuerpo) {
+        mostrarToast(`${titulo}: ${cuerpo}`, 'success');
+        if ('Notification' in window && Notification.permission === 'granted') {
+          try {
+            new Notification(titulo, { body: cuerpo });
+          } catch (_) {
+            // Ignorar si el navegador bloquea la notificación en contexto local
+          }
+        }
+      }
+
+      function actualizarEstadoConexion() {
+        const badgeSync = document.getElementById('badge-sync');
+        const menuConn = document.getElementById('menu-estado-conexion');
+        const online = navigator.onLine;
+
+        if (online && state.pendientesSync > 0) {
+          state.pendientesSync = 0;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          if (window.__maternidadFirestoreSync) {
+            window.__maternidadFirestoreSync.pushState(state);
+          }
+          enviarNotificacionDispositivo(
+            'Conexión restablecida',
+            'Se cargó y sincronizó toda la información de inventario y parideras.'
+          );
+        }
+
+        if (badgeSync) {
+          if (!online || state.pendientesSync > 0) {
+            badgeSync.classList.remove('hidden');
+            badgeSync.textContent = !online ? 'Sin conexión · Guardado local' : 'Pendiente sync';
+          } else {
+            badgeSync.classList.add('hidden');
+          }
+        }
+
+        if (menuConn) {
+          if (online) {
+            menuConn.className = 'text-[11px] text-emerald-400 font-semibold';
+            menuConn.textContent = '● En línea · Sincronizado con Firebase';
+          } else {
+            menuConn.className = 'text-[11px] text-amber-300 font-semibold';
+            menuConn.textContent = '● Sin internet · Trabajando sin conexión';
+          }
+        }
+      }
+
+      function obtenerLoteDeSala(salaNombre) {
+        return Object.values(state.lotesCatalogo || {}).find((item) => item && item.sala === salaNombre) || null;
+      }
+
+      function buscarLotePorCodigo(codigoLote) {
+        const limpio = String(codigoLote || '').trim().toLowerCase();
+        if (!limpio) return null;
+        return Object.values(state.lotesCatalogo || {}).find(
+          (item) => item && String(item.lote || '').trim().toLowerCase() === limpio
+        ) || null;
+      }
+
+      function cambiarSalaActiva(salaNombre) {
+        if (!state.pariderasPorSala[salaNombre]) {
+          salaNombre = 'Sala 1';
+        }
+        state.salaActiva = salaNombre;
+        const loteSala = obtenerLoteDeSala(salaNombre);
+        if (loteSala) {
+          state.loteActual = loteSala.lote || '';
+          state.nv = Number(loteSala.nv) || 0;
+          state.mtl = Number(loteSala.mtl) || 0;
+        } else {
+          state.loteActual = '';
+          state.nv = 0;
+          state.mtl = 0;
+        }
+        guardarEstado(true);
+        sincronizarCamposDesdeEstado();
+        renderizarGrillaParideras();
+        recalcularTodo();
+      }
+
+      function cambiarVista(vista) {
+        state.vistaActiva = vista;
+        guardarEstado(true);
+
+        const vistas = {
+          parideras: document.getElementById('view-parideras'),
+          subir: document.getElementById('view-subir'),
+          historial: document.getElementById('view-historial'),
+          traslados: document.getElementById('view-traslados'),
+          configuracion: document.getElementById('view-configuracion')
+        };
+
+        Object.entries(vistas).forEach(([key, el]) => {
+          if (!el) return;
+          el.classList.toggle('hidden', key !== vista);
+        });
+
+        document.querySelectorAll('.nav-view-btn').forEach((btn) => {
+          const activa = btn.dataset.view === vista;
+          if (btn.closest('#drawer-panel')) {
+            btn.className = activa
+              ? 'nav-view-btn w-full text-left px-3 py-2.5 rounded-xl text-sm font-bold bg-sky-600 text-white'
+              : 'nav-view-btn w-full text-left px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-slate-800';
+          }
+        });
+
+        if (vista === 'historial') {
+          renderizarHistorial();
+        } else if (vista === 'traslados') {
+          renderizarTraslados();
+        } else if (vista === 'configuracion') {
+          renderizarConfiguracionLotes();
+        } else if (vista === 'subir') {
+          previsualizarSubida();
+        }
+      }
+
+      function poblarSelectoresSalas() {
+        const salas = Array.from({ length: NUM_SALAS }, (_, idx) => `Sala ${idx + 1}`);
+        const ids = ['menu-sala-select', 'sala-rapida-select', 'subir-sala', 'traslado-origen', 'traslado-destino'];
+
+        ids.forEach((id) => {
+          const sel = document.getElementById(id);
+          if (!sel) return;
+          sel.innerHTML = '';
+          salas.forEach((nombre) => {
+            const opt = document.createElement('option');
+            opt.value = nombre;
+            opt.textContent = nombre;
+            sel.appendChild(opt);
+          });
+        });
+
+        const origenEl = document.getElementById('traslado-origen');
+        const destinoEl = document.getElementById('traslado-destino');
+        if (origenEl) origenEl.value = state.salaActiva;
+        if (destinoEl) destinoEl.value = state.salaActiva === 'Sala 1' ? 'Sala 2' : 'Sala 1';
+      }
+
+      function sincronizarCamposDesdeEstado() {
+        const menuSala = document.getElementById('menu-sala-select');
+        const rapidaSala = document.getElementById('sala-rapida-select');
+        const subirSala = document.getElementById('subir-sala');
+        const subirLote = document.getElementById('subir-lote');
+        const subirNv = document.getElementById('subir-nv');
+        const subirMtl = document.getElementById('subir-mtl');
+
+        if (menuSala) menuSala.value = state.salaActiva;
+        if (rapidaSala) rapidaSala.value = state.salaActiva;
+        if (subirSala) subirSala.value = state.salaActiva;
+
+        const loteSala = obtenerLoteDeSala(state.salaActiva);
+        if (subirLote) subirLote.value = loteSala ? loteSala.lote : '';
+        if (subirNv) subirNv.value = String(loteSala ? Number(loteSala.nv) || 0 : 0);
+        if (subirMtl) subirMtl.value = '0';
+      }
+
+      function aplicarEstiloCelda(card, input, badge, valorRaw) {
+        const texto = String(valorRaw ?? '').trim();
+        const esVacia = texto === '' || Number.isNaN(Number(texto)) || !Number.isInteger(Number(texto)) || Number(texto) < 0;
+        const num = esVacia ? null : Number(texto);
+
+        if (esVacia) {
+          card.className = 'celda-paridera bg-rose-50/70 border-rose-400';
+          badge.className = 'px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-rose-600 text-white';
+          badge.textContent = 'VACÍA';
+          input.className = 'celda-input border-rose-400 text-rose-800 bg-white';
+        } else if (num > 0) {
+          card.className = 'celda-paridera bg-emerald-50/50 border-emerald-400';
+          badge.className = 'px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-emerald-100 text-emerald-800';
+          badge.textContent = 'OK';
+          input.className = 'celda-input border-emerald-300 text-slate-900 bg-white';
+        } else {
+          card.className = 'celda-paridera bg-slate-50 border-slate-300';
+          badge.className = 'px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-slate-200 text-slate-700';
+          badge.textContent = '0';
+          input.className = 'celda-input border-slate-300 text-slate-700 bg-white';
+        }
+      }
+
+      function renderizarGrillaParideras() {
+        const grid = document.getElementById('grilla-parideras');
+        const badgeSalaLote = document.getElementById('badge-sala-lote');
+        if (!grid) return;
+
+        const arr = state.pariderasPorSala[state.salaActiva] || Array(NUM_PARIDERAS).fill('');
+        const loteSala = obtenerLoteDeSala(state.salaActiva);
+
+        if (badgeSalaLote) {
+          const textoLote = loteSala ? loteSala.lote : '—';
+          badgeSalaLote.textContent = `${state.salaActiva.toUpperCase()} · LOTE: ${textoLote}`;
+        }
+
+        grid.innerHTML = '';
+        const filas = 8;
+        const cols = 11;
+
+        for (let f = 0; f < filas; f++) {
+          const base = f * cols;
+          for (let c = cols; c >= 1; c--) {
+            const numParidera = base + c;
+            const idx = numParidera - 1;
+            const valorActual = arr[idx] ?? '';
+
+            const card = document.createElement('div');
+            const topRow = document.createElement('div');
+            topRow.className = 'flex items-center justify-end';
+
+            const badge = document.createElement('span');
+            const input = document.createElement('input');
+            input.type = 'number';
+            input.min = '0';
+            input.step = '1';
+            input.value = valorActual;
+            input.setAttribute('aria-label', `Paridera ${idx + 1}`);
+
+            aplicarEstiloCelda(card, input, badge, valorActual);
+
+            input.addEventListener('input', () => {
+              state.pariderasPorSala[state.salaActiva][idx] = input.value;
+              aplicarEstiloCelda(card, input, badge, input.value);
+              guardarEstado();
+              recalcularTodo();
+            });
+
+            input.addEventListener('blur', () => {
+              aplicarEstiloCelda(card, input, badge, input.value);
+              recalcularTodo();
+            });
+
+            topRow.appendChild(badge);
+            card.appendChild(topRow);
+            card.appendChild(input);
+            grid.appendChild(card);
+          }
+        }
+      }
+
+      function calcularMetricasSala(salaNombre) {
+        const arr = state.pariderasPorSala[salaNombre] || Array(NUM_PARIDERAS).fill('');
+        const loteSala = obtenerLoteDeSala(salaNombre);
+
+        let totalLechones = 0;
+        let okCount = 0;
+        let vaciasCount = 0;
+
+        for (let i = 0; i < NUM_PARIDERAS; i++) {
+          const raw = String(arr[i] ?? '').trim();
+          const num = Number(raw);
+          if (raw === '' || Number.isNaN(num) || !Number.isInteger(num) || num < 0) {
+            vaciasCount++;
+          } else {
+            totalLechones += num;
+            okCount++;
+          }
+        }
+
+        const nv = loteSala ? Number(loteSala.nv) || 0 : 0;
+        const mtl = loteSala ? Number(loteSala.mtl) || 0 : 0;
+        const cantidadComparar = nv - mtl;
+        const diferencia = totalLechones - cantidadComparar;
+
+        const trasladosNetos = state.traslados.reduce((acc, t) => {
+          const cant = Number(t.cantidad) || 0;
+          if (t.destino === salaNombre) return acc + cant;
+          if (t.origen === salaNombre) return acc - cant;
+          return acc;
+        }, 0);
+
+        return {
+          sala: salaNombre,
+          lote: loteSala ? loteSala.lote : '—',
+          tieneLote: Boolean(loteSala),
+          nv,
+          mtl,
+          cantidadComparar,
+          totalLechones,
+          diferencia,
+          okCount,
+          vaciasCount,
+          trasladosNetos
+        };
+      }
+
+      function recalcularTodo() {
+        const m = calcularMetricasSala(state.salaActiva);
+
+        const setTxt = (id, val) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = String(val);
+        };
+
+        setTxt('resumen-nv', m.nv);
+        setTxt('resumen-mtl', m.mtl);
+        setTxt('resumen-comparar', m.cantidadComparar);
+        setTxt('resumen-total-lechones', m.totalLechones);
+
+        setTxt('cierre-fisico', m.totalLechones);
+        setTxt('cierre-parideras-estado', `${m.okCount} / ${NUM_PARIDERAS} diligenciadas · ${m.vaciasCount} vacías`);
+        setTxt('cierre-registrado', m.cantidadComparar);
+        setTxt('cierre-traslados-info', `Traslados netos: ${m.trasladosNetos >= 0 ? `+${m.trasladosNetos}` : m.trasladosNetos}`);
+
+        const difFmt = m.diferencia > 0 ? `+${m.diferencia}` : String(m.diferencia);
+        setTxt('cierre-diferencia', difFmt);
+        setTxt('badge-diferencia-sala', `Diferencia: ${difFmt}`);
+
+        const diagEl = document.getElementById('cierre-diagnostico');
+        const cardDif = document.getElementById('card-diferencia-cierre');
+        const badgeDif = document.getElementById('badge-diferencia-sala');
+
+        if (m.diferencia === 0) {
+          if (diagEl) diagEl.textContent = 'Novedades';
+          if (cardDif) cardDif.className = 'p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-300';
+          if (badgeDif) badgeDif.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300';
+        } else if (m.diferencia < 0) {
+          if (diagEl) diagEl.textContent = `Faltan ${Math.abs(m.diferencia)} lechones vs registrado`;
+          if (cardDif) cardDif.className = 'p-3.5 rounded-xl bg-rose-50/70 border border-rose-300';
+          if (badgeDif) badgeDif.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-800 border border-rose-300';
+        } else {
+          if (diagEl) diagEl.textContent = `Sobran ${m.diferencia} lechones vs registrado`;
+          if (cardDif) cardDif.className = 'p-3.5 rounded-xl bg-amber-50/70 border border-amber-300';
+          if (badgeDif) badgeDif.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800 border border-amber-300';
+        }
+
+        actualizarDashboard(m);
+      }
+
+      function actualizarDashboard(m) {
+        const setTxt = (id, val) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = String(val);
+        };
+
+        setTxt('dash-subtitulo', `Registrado (NV - MTL) vs Físico · ${m.sala}`);
+        setTxt('dash-nv', m.nv);
+        setTxt('dash-mtl', m.mtl);
+        setTxt('dash-cierres', state.cierres.length);
+        setTxt('dash-traslados', state.traslados.length);
+
+        const pctComp = m.cantidadComparar > 0
+          ? Math.min(100, Math.round((m.totalLechones / m.cantidadComparar) * 100))
+          : (m.totalLechones > 0 ? 100 : 0);
+        const pctPar = Math.round((m.okCount / NUM_PARIDERAS) * 100);
+
+        setTxt('dash-pct-comparacion', `${pctComp}%`);
+        setTxt('dash-pct-parideras', `${pctPar}%`);
+        setTxt('dash-ratio-reg-fis', `Reg: ${m.cantidadComparar} · Fís: ${m.totalLechones}`);
+        setTxt('dash-ratio-parideras', `${m.okCount} OK · ${m.vaciasCount} Vac.`);
+
+        const maxBar = Math.max(1, Math.abs(m.cantidadComparar), Math.abs(m.totalLechones));
+        const hReg = Math.max(8, Math.round((Math.abs(m.cantidadComparar) / maxBar) * 100));
+        const hFis = Math.max(8, Math.round((Math.abs(m.totalLechones) / maxBar) * 100));
+        const hOk = Math.max(6, Math.round((m.okCount / NUM_PARIDERAS) * 100));
+        const hVac = Math.max(6, Math.round((m.vaciasCount / NUM_PARIDERAS) * 100));
+        const pctAvance = Math.max(0, Math.min(100, pctComp));
+
+        const barraReg = document.getElementById('barra-registrado');
+        const barraFis = document.getElementById('barra-fisico');
+        const barraOk = document.getElementById('barra-ok');
+        const barraVac = document.getElementById('barra-vacias');
+        const barraAvance = document.getElementById('barra-avance');
+
+        if (barraReg) barraReg.style.height = `${hReg}%`;
+        if (barraFis) barraFis.style.height = `${hFis}%`;
+        if (barraOk) barraOk.style.height = `${hOk}%`;
+        if (barraVac) barraVac.style.height = `${hVac}%`;
+        if (barraAvance) barraAvance.style.width = `${pctAvance}%`;
+
+        const difFmt = m.diferencia > 0 ? `+${m.diferencia}` : String(m.diferencia);
+        setTxt('dash-diferencia-valor', difFmt);
+        setTxt(
+          'dash-diferencia-texto',
+          m.diferencia === 0 ? 'Novedades' : (m.diferencia < 0 ? `Faltan ${Math.abs(m.diferencia)}` : `Sobran ${m.diferencia}`)
+        );
+      }
+
+      function previsualizarSubida() {
+        const sala = document.getElementById('subir-sala')?.value || state.salaActiva;
+        const loteInput = (document.getElementById('subir-lote')?.value || '').trim();
+        const nvInput = document.getElementById('subir-nv');
+        const mtlInput = document.getElementById('subir-mtl');
+        const avisoLote = document.getElementById('subir-aviso-lote');
+        const ayudaNv = document.getElementById('ayuda-subir-nv');
+        const labelMtl = document.getElementById('label-subir-mtl');
+        const ayudaMtl = document.getElementById('ayuda-subir-mtl');
+        const previewComp = document.getElementById('preview-comparar');
+        const previewForm = document.getElementById('preview-formula');
+        const alertaVivo = document.getElementById('alerta-subir-vivo');
+
+        const loteSala = obtenerLoteDeSala(sala);
+        const loteCodigo = buscarLotePorCodigo(loteInput);
+        const existente = loteSala || loteCodigo;
+
+        const mtlNuevo = Math.max(0, parseInt(mtlInput?.value || '0', 10) || 0);
+
+        if (alertaVivo) {
+          alertaVivo.classList.add('hidden');
+          alertaVivo.textContent = '';
+        }
+
+        if (existente) {
+          const nvBase = Number(existente.nv) || 0;
+          const mtlPrev = Number(existente.mtl) || 0;
+          const mtlTotal = mtlPrev + mtlNuevo;
+          const comp = nvBase - mtlTotal;
+
+          if (nvInput) {
+            nvInput.value = String(nvBase);
+            nvInput.disabled = true;
+          }
+          if (ayudaNv) {
+            ayudaNv.textContent = `NV inicial bloqueado para el lote "${existente.lote}" (se ajusta con traslados).`;
+          }
+          if (labelMtl) labelMtl.textContent = 'Nuevo MTL a Sumar (Mortalidad en Lactancia)';
+          if (ayudaMtl) ayudaMtl.textContent = `MTL acumulado quedará en: ${mtlTotal}`;
+
+          if (avisoLote) {
+            avisoLote.className = 'text-[11px] font-semibold text-sky-700';
+            avisoLote.textContent = `Lote registrado "${existente.lote}" en ${existente.sala} (NV: ${nvBase} · MTL actual: ${mtlPrev}). Solo se suma nuevo MTL.`;
+          }
+
+          if (loteSala && loteInput && loteInput.toLowerCase() !== String(loteSala.lote).toLowerCase() && alertaVivo) {
+            alertaVivo.classList.remove('hidden');
+            alertaVivo.textContent = `${sala} ya tiene activo el lote "${loteSala.lote}". Solo se permite 1 lote por sala.`;
+          }
+
+          if (previewComp) previewComp.textContent = String(comp);
+          if (previewForm) previewForm.textContent = `${nvBase} - ${mtlTotal} = ${comp}`;
+        } else {
+          const nvBase = Math.max(0, parseInt(nvInput?.value || '0', 10) || 0);
+          const comp = nvBase - mtlNuevo;
+
+          if (nvInput) nvInput.disabled = false;
+          if (ayudaNv) ayudaNv.textContent = 'Se toma como NV inicial del lote (se ajusta con traslados)';
+          if (labelMtl) labelMtl.textContent = 'MTL (Mortalidad en Lactancia)';
+          if (ayudaMtl) ayudaMtl.textContent = `MTL inicial del lote quedará en: ${mtlNuevo}`;
+
+          if (avisoLote) {
+            avisoLote.className = 'text-[11px] font-semibold text-slate-600';
+            avisoLote.textContent = `Sala ${sala} lista para crear 1 lote nuevo con NV inicial.`;
+          }
+
+          if (previewComp) previewComp.textContent = String(comp);
+          if (previewForm) previewForm.textContent = `${nvBase} - ${mtlNuevo} = ${comp}`;
+        }
+      }
+
+      function cerrarCorteMaternidad() {
+        const activas = [];
+        for (let i = 1; i <= NUM_SALAS; i++) {
+          const salaNombre = `Sala ${i}`;
+          const m = calcularMetricasSala(salaNombre);
+          if (m.tieneLote || m.totalLechones > 0) {
+            activas.push(m);
+          }
+        }
+
+        if (!activas.length) {
+          mostrarToast('No hay salas activas con inventario para cerrar corte de maternidad.', 'warning');
+          return;
+        }
+
+        const respEl = document.getElementById('responsable-cierre-input');
+        const obsEl = document.getElementById('observacion-cierre-input');
+        const responsable = (respEl?.value || '').trim() || 'Maternidad';
+        const obsManual = (obsEl?.value || '').trim();
+
+        let sumNv = 0;
+        let sumMtl = 0;
+        let sumComp = 0;
+        let sumFis = 0;
+        let sumDif = 0;
+        const lotesSalas = [];
+        const trasladosAll = [];
+
+        activas.forEach((m) => {
+          sumNv += m.nv;
+          sumMtl += m.mtl;
+          sumComp += m.cantidadComparar;
+          sumFis += m.totalLechones;
+          sumDif += m.diferencia;
+          if (m.lote && m.lote !== '—') lotesSalas.push(m.lote);
+
+          state.traslados
+            .filter((t) => t.origen === m.sala || t.destino === m.sala)
+            .forEach((t) => {
+              const textoT = `${t.origen} → ${t.destino}: ${t.cantidad}`;
+              if (!trasladosAll.includes(textoT)) trasladosAll.push(textoT);
+            });
+        });
+
+        const obsFinal = trasladosAll.length
+          ? `Traslados: ${trasladosAll.join(' | ')}${obsManual ? ` · ${obsManual}` : ''}`
+          : (obsManual || '—');
+
+        const estadoCorte =
+          sumDif === 0
+            ? 'Corte Maternidad '
+            : `Corte Maternidad con Diferencia (${sumDif > 0 ? `+${sumDif}` : sumDif})`;
+
+        state.cierres.unshift({
+          id: `corte_mat_${Date.now()}`,
+          fechaHora: formatearFechaHora(),
+          responsable,
+          sala: `Maternidad (${activas.length} salas)`,
+          loteActual: lotesSalas.length ? lotesSalas.join(', ') : '—',
+          nv: sumNv,
+          mtl: sumMtl,
+          cantidadComparar: sumComp,
+          saldoConteo: sumFis,
+          diferencia: sumDif,
+          estado: estadoCorte,
+          observacion: obsFinal,
+          esCorteMaternidad: true,
+          salasSnapshot: activas.map((m) => ({
+            ...m,
+            parideras: [...(state.pariderasPorSala[m.sala] || Array(NUM_PARIDERAS).fill(0))]
+          })),
+          pariderasSnapshot: Array(NUM_PARIDERAS).fill(0)
+        });
+
+        guardarEstado();
+        recalcularTodo();
+        renderizarHistorial();
+        mostrarToast(`Corte de maternidad registrado (${activas.length} salas).`, 'success');
+      }
+
+      function escapeXml(valor) {
+        return String(valor ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&apos;');
+      }
+
+      function construirHojaSalaXml(nombreHoja, m, arrParideras, fechaTexto, responsableTexto, observacionTexto) {
+        const dif = Number(m.diferencia) || 0;
+        const estiloDif = dif === 0 ? 'DifVerde' : (dif < 0 ? 'DifRojo' : 'DifAmarillo');
+        const filasParideras = [];
+
+        for (let r = 0; r < 8; r++) {
+          const celdas = [];
+          for (let c = 0; c < 11; c++) {
+            const idx = r * 11 + c;
+            const raw = String(arrParideras[idx] ?? '').trim();
+            const val = raw === '' || Number.isNaN(Number(raw)) ? 0 : Number(raw);
+            celdas.push(`<Cell ss:StyleID="CeldaDato"><Data ss:Type="Number">${val}</Data></Cell>`);
+          }
+          filasParideras.push(`<Row ss:Height="20">${celdas.join('')}</Row>`);
+        }
+
+        const hojaSegura = escapeXml(String(nombreHoja || 'Sala').slice(0, 31));
+
+        return `
+          <Worksheet ss:Name="${hojaSegura}">
+            <Table ss:ExpandedColumnCount="11">
+              <Column ss:Width="95"/>
+              <Column ss:Width="95"/>
+              <Column ss:Width="95"/>
+              <Column ss:Width="95"/>
+              <Column ss:Width="95"/>
+              <Column ss:Width="95"/>
+              <Column ss:Width="95"/>
+              <Column ss:Width="95"/>
+              <Column ss:Width="95"/>
+              <Column ss:Width="95"/>
+              <Column ss:Width="95"/>
+              <Row ss:Height="24">
+                <Cell ss:MergeAcross="10" ss:StyleID="TituloBanner"><Data ss:Type="String">REPORTE INVENTARIO MATERNIDAD · ${escapeXml(m.sala)} (${escapeXml(fechaTexto)})</Data></Cell>
+              </Row>
+              <Row ss:Height="22">
+                <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Sala</Data></Cell>
+                <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Lote</Data></Cell>
+                <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">NV</Data></Cell>
+                <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">MTL</Data></Cell>
+                <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">A Comparar</Data></Cell>
+                <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Total Físico</Data></Cell>
+                <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Diferencia</Data></Cell>
+                <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Responsable</Data></Cell>
+                <Cell ss:MergeAcross="2" ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Observación / Traslados</Data></Cell>
+              </Row>
+              <Row ss:Height="21">
+                <Cell ss:StyleID="CeldaCentro"><Data ss:Type="String">${escapeXml(m.sala)}</Data></Cell>
+                <Cell ss:StyleID="CeldaCentro"><Data ss:Type="String">${escapeXml(m.lote || '-')}</Data></Cell>
+                <Cell ss:StyleID="CeldaNum"><Data ss:Type="Number">${Number(m.nv) || 0}</Data></Cell>
+                <Cell ss:StyleID="CeldaNum"><Data ss:Type="Number">${Number(m.mtl) || 0}</Data></Cell>
+                <Cell ss:StyleID="CeldaNum"><Data ss:Type="Number">${Number(m.cantidadComparar) || 0}</Data></Cell>
+                <Cell ss:StyleID="CeldaNum"><Data ss:Type="Number">${Number(m.totalLechones) || 0}</Data></Cell>
+                <Cell ss:StyleID="${estiloDif}"><Data ss:Type="Number">${dif}</Data></Cell>
+                <Cell ss:StyleID="CeldaCentro"><Data ss:Type="String">${escapeXml(responsableTexto || '-')}</Data></Cell>
+                <Cell ss:MergeAcross="2" ss:StyleID="CeldaTexto"><Data ss:Type="String">${escapeXml(observacionTexto || '-')}</Data></Cell>
+              </Row>
+              <Row ss:Height="20">
+                <Cell ss:MergeAcross="10" ss:StyleID="SubBanner"><Data ss:Type="String">CANTIDAD REGISTRADA POR PARIDERA </Data></Cell>
+              </Row>
+              ${filasParideras.join('')}
+            </Table>
+          </Worksheet>
+        `;
+      }
+
+      function descargarLibroExcelXml(nombreArchivo, hojasXml) {
+        const workbookXml = `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+          xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:x="urn:schemas-microsoft-com:office:excel"
+          xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+  <Styles>
+    <Style ss:ID="Default">
+      <Font ss:FontName="Calibri" ss:Size="11" ss:Color="#0F172A"/>
+    </Style>
+    <Style ss:ID="TituloBanner">
+      <Font ss:FontName="Calibri" ss:Size="12" ss:Bold="1" ss:Color="#FFFFFF"/>
+      <Interior ss:Color="#0F172A" ss:Pattern="Solid"/>
+      <Alignment ss:Vertical="Center"/>
+    </Style>
+    <Style ss:ID="SubBanner">
+      <Font ss:FontName="Calibri" ss:Size="10" ss:Bold="1" ss:Color="#0F172A"/>
+      <Interior ss:Color="#E2E8F0" ss:Pattern="Solid"/>
+      <Alignment ss:Vertical="Center"/>
+    </Style>
+    <Style ss:ID="EncabezadoAzul">
+      <Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1" ss:Color="#FFFFFF"/>
+      <Interior ss:Color="#1E3A8A" ss:Pattern="Solid"/>
+      <Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1"/>
+      <Borders>
+        <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#94A3B8"/>
+        <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#94A3B8"/>
+        <Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#94A3B8"/>
+        <Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#94A3B8"/>
+      </Borders>
+    </Style>
+    <Style ss:ID="CeldaDato">
+      <Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1" ss:Color="#0F172A"/>
+      <Interior ss:Color="#F8FAFC" ss:Pattern="Solid"/>
+      <Alignment ss:Horizontal="Right" ss:Vertical="Center"/>
+      <Borders>
+        <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/>
+        <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/>
+        <Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/>
+        <Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/>
+      </Borders>
+    </Style>
+    <Style ss:ID="CeldaNum">
+      <Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1" ss:Color="#0F172A"/>
+      <Alignment ss:Horizontal="Right" ss:Vertical="Center"/>
+      <Borders>
+        <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/>
+        <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/>
+        <Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/>
+        <Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/>
+      </Borders>
+    </Style>
+    <Style ss:ID="CeldaCentro">
+      <Font ss:FontName="Calibri" ss:Size="11" ss:Color="#0F172A"/>
+      <Alignment ss:Horizontal="Center" ss:Vertical="Center"/>
+      <Borders>
+        <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/>
+        <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/>
+        <Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/>
+        <Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/>
+      </Borders>
+    </Style>
+    <Style ss:ID="CeldaTexto">
+      <Font ss:FontName="Calibri" ss:Size="11" ss:Color="#0F172A"/>
+      <Alignment ss:Horizontal="Left" ss:Vertical="Center" ss:WrapText="1"/>
+      <Borders>
+        <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/>
+        <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/>
+        <Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/>
+        <Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/>
+      </Borders>
+    </Style>
+    <Style ss:ID="DifVerde">
+      <Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1" ss:Color="#166534"/>
+      <Interior ss:Color="#DCFCE7" ss:Pattern="Solid"/>
+      <Alignment ss:Horizontal="Right" ss:Vertical="Center"/>
+      <Borders>
+        <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="2" ss:Color="#16A34A"/>
+        <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="2" ss:Color="#16A34A"/>
+        <Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="2" ss:Color="#16A34A"/>
+        <Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="2" ss:Color="#16A34A"/>
+      </Borders>
+    </Style>
+    <Style ss:ID="DifRojo">
+      <Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1" ss:Color="#991B1B"/>
+      <Interior ss:Color="#FEE2E2" ss:Pattern="Solid"/>
+      <Alignment ss:Horizontal="Right" ss:Vertical="Center"/>
+      <Borders>
+        <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="2" ss:Color="#DC2626"/>
+        <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="2" ss:Color="#DC2626"/>
+        <Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="2" ss:Color="#DC2626"/>
+        <Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="2" ss:Color="#DC2626"/>
+      </Borders>
+    </Style>
+    <Style ss:ID="DifAmarillo">
+      <Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1" ss:Color="#92400E"/>
+      <Interior ss:Color="#FEF3C7" ss:Pattern="Solid"/>
+      <Alignment ss:Horizontal="Right" ss:Vertical="Center"/>
+      <Borders>
+        <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="2" ss:Color="#D97706"/>
+        <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="2" ss:Color="#D97706"/>
+        <Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="2" ss:Color="#D97706"/>
+        <Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="2" ss:Color="#D97706"/>
+      </Borders>
+    </Style>
+    <Style ss:ID="TotalPie">
+      <Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1" ss:Color="#FFFFFF"/>
+      <Interior ss:Color="#0F172A" ss:Pattern="Solid"/>
+      <Alignment ss:Vertical="Center"/>
+    </Style>
+    <Style ss:ID="TotalPieNum">
+      <Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1" ss:Color="#FFFFFF"/>
+      <Interior ss:Color="#0F172A" ss:Pattern="Solid"/>
+      <Alignment ss:Horizontal="Right" ss:Vertical="Center"/>
+    </Style>
+  </Styles>
+  ${hojasXml}
+</Workbook>`;
+
+        const blob = new Blob([workbookXml], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = nombreArchivo;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function descargarInventarioMaternidad() {
+        const activas = [];
+        for (let i = 1; i <= NUM_SALAS; i++) {
+          const salaNombre = `Sala ${i}`;
+          const m = calcularMetricasSala(salaNombre);
+          if (m.tieneLote || m.totalLechones > 0) {
+            activas.push(m);
+          }
+        }
+
+        if (!activas.length) {
+          mostrarToast('No hay salas con inventario registrado para descargar.', 'warning');
+          return;
+        }
+
+        const ahora = formatearFechaHora();
+        let sumNv = 0;
+        let sumMtl = 0;
+        let sumComp = 0;
+        let sumFis = 0;
+        let sumDif = 0;
+
+        const hojasSalas = activas
+          .map((m) => {
+            sumNv += m.nv;
+            sumMtl += m.mtl;
+            sumComp += m.cantidadComparar;
+            sumFis += m.totalLechones;
+            sumDif += m.diferencia;
+
+            const trasladosSala = state.traslados
+              .filter((t) => t.origen === m.sala || t.destino === m.sala)
+              .map((t) => `${t.origen} -> ${t.destino}: ${t.cantidad}`);
+            const obs = trasladosSala.length ? `Traslados: ${trasladosSala.join(' | ')}` : '-';
+            return construirHojaSalaXml(m.sala, m, state.pariderasPorSala[m.sala], ahora, '', obs);
+          })
+          .join('');
+
+        const filasResumen = activas
+          .map((m) => {
+            const trasladosSala = state.traslados
+              .filter((t) => t.origen === m.sala || t.destino === m.sala)
+              .map((t) => `${t.origen} -> ${t.destino}: ${t.cantidad}`);
+            const obs = trasladosSala.length ? `Traslados: ${trasladosSala.join(' | ')}` : '-';
+            const estiloDif = m.diferencia === 0 ? 'DifVerde' : (m.diferencia < 0 ? 'DifRojo' : 'DifAmarillo');
+            return `
+              <Row ss:Height="21">
+                <Cell ss:StyleID="CeldaCentro"><Data ss:Type="String">${escapeXml(m.sala)}</Data></Cell>
+                <Cell ss:StyleID="CeldaCentro"><Data ss:Type="String">${escapeXml(m.lote || '-')}</Data></Cell>
+                <Cell ss:StyleID="CeldaNum"><Data ss:Type="Number">${m.nv}</Data></Cell>
+                <Cell ss:StyleID="CeldaNum"><Data ss:Type="Number">${m.mtl}</Data></Cell>
+                <Cell ss:StyleID="CeldaNum"><Data ss:Type="Number">${m.cantidadComparar}</Data></Cell>
+                <Cell ss:StyleID="CeldaNum"><Data ss:Type="Number">${m.totalLechones}</Data></Cell>
+                <Cell ss:StyleID="${estiloDif}"><Data ss:Type="Number">${m.diferencia}</Data></Cell>
+                <Cell ss:MergeAcross="2" ss:StyleID="CeldaTexto"><Data ss:Type="String">${escapeXml(obs)}</Data></Cell>
+              </Row>
+            `;
+          })
+          .join('');
+
+        const estiloTotalDif = sumDif === 0 ? 'DifVerde' : (sumDif < 0 ? 'DifRojo' : 'DifAmarillo');
+
+        const hojaResumen = `
+          <Worksheet ss:Name="Resumen Totales">
+            <Table ss:ExpandedColumnCount="10">
+              <Column ss:Width="95"/>
+              <Column ss:Width="95"/>
+              <Column ss:Width="80"/>
+              <Column ss:Width="80"/>
+              <Column ss:Width="110"/>
+              <Column ss:Width="100"/>
+              <Column ss:Width="100"/>
+              <Column ss:Width="130"/>
+              <Column ss:Width="130"/>
+              <Column ss:Width="180"/>
+              <Row ss:Height="24">
+                <Cell ss:MergeAcross="9" ss:StyleID="TituloBanner"><Data ss:Type="String">RESUMEN TOTALES · MATERNIDAD (${escapeXml(ahora)})</Data></Cell>
+              </Row>
+              <Row ss:Height="22">
+                <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Sala</Data></Cell>
+                <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Lote</Data></Cell>
+                <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">NV</Data></Cell>
+                <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">MTL</Data></Cell>
+                <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">A Comparar</Data></Cell>
+                <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Total Físico</Data></Cell>
+                <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Diferencia</Data></Cell>
+                <Cell ss:MergeAcross="2" ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Observaciones</Data></Cell>
+              </Row>
+              ${filasResumen}
+              <Row ss:Height="23">
+                <Cell ss:StyleID="TotalPie"><Data ss:Type="String">TOTAL GENERAL</Data></Cell>
+                <Cell ss:StyleID="TotalPieNum"><Data ss:Type="String">${activas.length} salas</Data></Cell>
+                <Cell ss:StyleID="TotalPieNum"><Data ss:Type="Number">${sumNv}</Data></Cell>
+                <Cell ss:StyleID="TotalPieNum"><Data ss:Type="Number">${sumMtl}</Data></Cell>
+                <Cell ss:StyleID="TotalPieNum"><Data ss:Type="Number">${sumComp}</Data></Cell>
+                <Cell ss:StyleID="TotalPieNum"><Data ss:Type="Number">${sumFis}</Data></Cell>
+                <Cell ss:StyleID="${estiloTotalDif}"><Data ss:Type="Number">${sumDif}</Data></Cell>
+                <Cell ss:MergeAcross="2" ss:StyleID="TotalPie"><Data ss:Type="String">Consolidado maternidad</Data></Cell>
+              </Row>
+            </Table>
+          </Worksheet>
+        `;
+
+        descargarLibroExcelXml(`inventario_maternidad_${new Date().toISOString().slice(0, 10)}.xls`, hojasSalas + hojaResumen);
+        mostrarToast('Inventario de maternidad descargado.', 'success');
+      }
+
+      function descargarSalaActual() {
+        const m = calcularMetricasSala(state.salaActiva);
+        const trasladosSala = state.traslados
+          .filter((t) => t.origen === m.sala || t.destino === m.sala)
+          .map((t) => `${t.origen} -> ${t.destino}: ${t.cantidad}`);
+        const obs = trasladosSala.length ? `Traslados: ${trasladosSala.join(' | ')}` : '-';
+        const hoja = construirHojaSalaXml(m.sala, m, state.pariderasPorSala[m.sala], formatearFechaHora(), '', obs);
+        descargarLibroExcelXml(`inventario_${m.sala.toLowerCase().replace(/\s+/g, '_')}.xls`, hoja);
+        mostrarToast(`Excel de ${m.sala} descargado.`, 'success');
+      }
+
+      function descargarCierreHistorialXLS(idx) {
+        const cierre = state.cierres[idx];
+        if (!cierre) return;
+
+        if (cierre.esCorteMaternidad && Array.isArray(cierre.salasSnapshot) && cierre.salasSnapshot.length) {
+          let sumNv = 0;
+          let sumMtl = 0;
+          let sumComp = 0;
+          let sumFis = 0;
+          let sumDif = 0;
+
+          const hojasSalas = cierre.salasSnapshot
+            .map((m) => {
+              sumNv += Number(m.nv) || 0;
+              sumMtl += Number(m.mtl) || 0;
+              sumComp += Number(m.cantidadComparar) || 0;
+              sumFis += Number(m.totalLechones) || 0;
+              sumDif += Number(m.diferencia) || 0;
+
+              const trasladosSala = state.traslados
+                .filter((t) => t.origen === m.sala || t.destino === m.sala)
+                .map((t) => `${t.origen} -> ${t.destino}: ${t.cantidad}`);
+              const obs = trasladosSala.length ? `Traslados: ${trasladosSala.join(' | ')}` : '-';
+              return construirHojaSalaXml(
+                m.sala,
+                m,
+                m.parideras || Array(NUM_PARIDERAS).fill(0),
+                cierre.fechaHora,
+                cierre.responsable || '',
+                obs
+              );
+            })
+            .join('');
+
+          const filasResumen = cierre.salasSnapshot
+            .map((m) => {
+              const trasladosSala = state.traslados
+                .filter((t) => t.origen === m.sala || t.destino === m.sala)
+                .map((t) => `${t.origen} -> ${t.destino}: ${t.cantidad}`);
+              const obs = trasladosSala.length ? `Traslados: ${trasladosSala.join(' | ')}` : '-';
+              const difNum = Number(m.diferencia) || 0;
+              const estiloDif = difNum === 0 ? 'DifVerde' : (difNum < 0 ? 'DifRojo' : 'DifAmarillo');
+              return `
+                <Row ss:Height="21">
+                  <Cell ss:StyleID="CeldaCentro"><Data ss:Type="String">${escapeXml(m.sala)}</Data></Cell>
+                  <Cell ss:StyleID="CeldaCentro"><Data ss:Type="String">${escapeXml(m.lote || '-')}</Data></Cell>
+                  <Cell ss:StyleID="CeldaNum"><Data ss:Type="Number">${Number(m.nv) || 0}</Data></Cell>
+                  <Cell ss:StyleID="CeldaNum"><Data ss:Type="Number">${Number(m.mtl) || 0}</Data></Cell>
+                  <Cell ss:StyleID="CeldaNum"><Data ss:Type="Number">${Number(m.cantidadComparar) || 0}</Data></Cell>
+                  <Cell ss:StyleID="CeldaNum"><Data ss:Type="Number">${Number(m.totalLechones) || 0}</Data></Cell>
+                  <Cell ss:StyleID="${estiloDif}"><Data ss:Type="Number">${difNum}</Data></Cell>
+                  <Cell ss:MergeAcross="2" ss:StyleID="CeldaTexto"><Data ss:Type="String">${escapeXml(obs)}</Data></Cell>
+                </Row>
+              `;
+            })
+            .join('');
+
+          const estiloTotalDif = sumDif === 0 ? 'DifVerde' : (sumDif < 0 ? 'DifRojo' : 'DifAmarillo');
+
+          const hojaResumen = `
+            <Worksheet ss:Name="Resumen Totales">
+              <Table ss:ExpandedColumnCount="10">
+                <Column ss:Width="95"/>
+                <Column ss:Width="95"/>
+                <Column ss:Width="80"/>
+                <Column ss:Width="80"/>
+                <Column ss:Width="110"/>
+                <Column ss:Width="100"/>
+                <Column ss:Width="100"/>
+                <Column ss:Width="130"/>
+                <Column ss:Width="130"/>
+                <Column ss:Width="180"/>
+                <Row ss:Height="24">
+                  <Cell ss:MergeAcross="9" ss:StyleID="TituloBanner"><Data ss:Type="String">RESUMEN TOTALES · MATERNIDAD (${escapeXml(cierre.fechaHora)})</Data></Cell>
+                </Row>
+                <Row ss:Height="22">
+                  <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Sala</Data></Cell>
+                  <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Lote</Data></Cell>
+                  <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">NV</Data></Cell>
+                  <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">MTL</Data></Cell>
+                  <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">A Comparar</Data></Cell>
+                  <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Total Físico</Data></Cell>
+                  <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Diferencia</Data></Cell>
+                  <Cell ss:MergeAcross="2" ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Observaciones</Data></Cell>
+                </Row>
+                ${filasResumen}
+                <Row ss:Height="23">
+                  <Cell ss:StyleID="TotalPie"><Data ss:Type="String">TOTAL GENERAL</Data></Cell>
+                  <Cell ss:StyleID="TotalPieNum"><Data ss:Type="String">${cierre.salasSnapshot.length} salas</Data></Cell>
+                  <Cell ss:StyleID="TotalPieNum"><Data ss:Type="Number">${sumNv}</Data></Cell>
+                  <Cell ss:StyleID="TotalPieNum"><Data ss:Type="Number">${sumMtl}</Data></Cell>
+                  <Cell ss:StyleID="TotalPieNum"><Data ss:Type="Number">${sumComp}</Data></Cell>
+                  <Cell ss:StyleID="TotalPieNum"><Data ss:Type="Number">${sumFis}</Data></Cell>
+                  <Cell ss:StyleID="${estiloTotalDif}"><Data ss:Type="Number">${sumDif}</Data></Cell>
+                  <Cell ss:MergeAcross="2" ss:StyleID="TotalPie"><Data ss:Type="String">Consolidado maternidad</Data></Cell>
+                </Row>
+              </Table>
+            </Worksheet>
+          `;
+
+          descargarLibroExcelXml(`corte_maternidad_${idx + 1}.xls`, hojasSalas + hojaResumen);
+          mostrarToast('Corte de maternidad descargado .', 'success');
+          return;
+        }
+
+        const m = {
+          sala: cierre.sala,
+          lote: cierre.loteActual || '-',
+          nv: Number(cierre.nv) || 0,
+          mtl: Number(cierre.mtl) || 0,
+          cantidadComparar: Number(cierre.cantidadComparar) || 0,
+          totalLechones: Number(cierre.saldoConteo) || 0,
+          diferencia: Number(cierre.diferencia) || 0
+        };
+        const pariderasSnap = Array.isArray(cierre.pariderasSnapshot)
+          ? cierre.pariderasSnapshot
+          : (state.pariderasPorSala[cierre.sala] || Array(NUM_PARIDERAS).fill(0));
+        const hoja = construirHojaSalaXml(
+          cierre.sala,
+          m,
+          pariderasSnap,
+          cierre.fechaHora,
+          cierre.responsable,
+          cierre.observacion || '-'
+        );
+        descargarLibroExcelXml(`cierre_${cierre.sala.toLowerCase().replace(/\s+/g, '_')}_${idx + 1}.xls`, hoja);
+        mostrarToast(`Inventario registrado de ${cierre.sala} descargado.`, 'success');
+      }
+
+      function exportarCierresCSV() {
+        if (!state.cierres.length) {
+          mostrarToast('No hay cierres para exportar.', 'warning');
+          return;
+        }
+        const headers = [
+          'Fecha y Hora',
+          'Realizado por',
+          'Sala',
+          'Lote',
+          'NV',
+          'MTL',
+          'A Comparar (NV-MTL)',
+          'Saldo Conteo / Fisico',
+          'Diferencia',
+          'Estado',
+          'Observacion'
+        ];
+        const rows = state.cierres.map((c) =>
+          [
+            c.fechaHora,
+            c.responsable,
+            c.sala,
+            c.loteActual || '',
+            c.nv,
+            c.mtl,
+            c.cantidadComparar,
+            c.saldoConteo,
+            c.diferencia,
+            c.estado,
+            c.observacion || ''
+          ]
+            .map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`)
+            .join(';')
+        );
+        const csv = '\uFEFF' + ['sep=;', headers.join(';'), ...rows].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `historial_cierres_${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        mostrarToast('Historial de cierres exportado en CSV.', 'success');
+      }
+
+      function exportarRespaldoJSON() {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `respaldo_maternidad_${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        mostrarToast('Respaldo JSON descargado para guardar en Drive o equipo.', 'success');
+      }
+
+      function escapeHtml(valor) {
+        return String(valor ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function renderizarHistorial() {
+        const tbody = document.getElementById('historial-cierres-tbody');
+        if (!tbody) return;
+
+        if (!state.cierres.length) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="12" class="py-8 px-4 text-center text-xs sm:text-sm text-slate-500 font-semibold">
+                Aún no hay cierres ni cortes de inventario registrados.
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        tbody.innerHTML = state.cierres
+          .map((c, idx) => {
+            const difNum = Number(c.diferencia) || 0;
+            const difFmt = difNum > 0 ? `+${difNum}` : String(difNum);
+            const difClass =
+              difNum === 0
+                ? 'text-emerald-700 font-extrabold'
+                : difNum < 0
+                ? 'text-rose-700 font-extrabold'
+                : 'text-amber-700 font-extrabold';
+
+            const estadoClass =
+              difNum === 0
+                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                : difNum < 0
+                ? 'bg-rose-50 text-rose-800 border-rose-200'
+                : 'bg-amber-50 text-amber-800 border-amber-200';
+
+            return `
+              <tr class="hover:bg-slate-50/80 transition">
+                <td class="py-2.5 px-3 whitespace-nowrap text-xs font-semibold text-slate-700">${escapeHtml(c.fechaHora)}</td>
+                <td class="py-2.5 px-3 whitespace-nowrap font-bold text-slate-900">${escapeHtml(c.responsable || '—')}</td>
+                <td class="py-2.5 px-3 whitespace-nowrap font-bold text-slate-800">${escapeHtml(c.sala)}</td>
+                <td class="py-2.5 px-3 whitespace-nowrap text-xs font-bold text-slate-700">${escapeHtml(c.loteActual || '—')}</td>
+                <td class="py-2.5 px-3 text-right font-bold text-slate-800 tabular-nums">${Number(c.nv) || 0}</td>
+                <td class="py-2.5 px-3 text-right font-bold text-slate-800 tabular-nums">${Number(c.mtl) || 0}</td>
+                <td class="py-2.5 px-3 text-right font-extrabold text-sky-700 tabular-nums">${Number(c.cantidadComparar) || 0}</td>
+                <td class="py-2.5 px-3 text-right font-black text-slate-900 tabular-nums">${Number(c.saldoConteo) || 0}</td>
+                <td class="py-2.5 px-3 text-right tabular-nums ${difClass}">${difFmt}</td>
+                <td class="py-2.5 px-3 whitespace-nowrap">
+                  <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-extrabold border ${estadoClass}">
+                    ${escapeHtml(c.estado || '')}
+                  </span>
+                </td>
+                <td class="py-2.5 px-3 text-xs text-slate-600 max-w-xs">${escapeHtml(c.observacion || '—')}</td>
+                <td class="py-2.5 px-3 text-center whitespace-nowrap">
+                  <button type="button" data-action="descargar-cierre" data-idx="${idx}" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
+                    ⬇ .xls
+                  </button>
+                </td>
+              </tr>
+            `;
+          })
+          .join('');
+      }
+
+      function renderizarTraslados() {
+        const tbody = document.getElementById('historial-traslados-tbody');
+        if (!tbody) return;
+
+        if (!state.traslados.length) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="6" class="py-6 px-3 text-center text-xs sm:text-sm text-slate-500 font-semibold">
+                Aún no hay traslados registrados entre salas.
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        tbody.innerHTML = state.traslados
+          .map((t) => `
+            <tr class="hover:bg-slate-50/80 transition">
+              <td class="py-2.5 px-3 whitespace-nowrap text-xs font-semibold text-slate-700">${escapeHtml(t.fechaHora)}</td>
+              <td class="py-2.5 px-3 whitespace-nowrap font-bold text-slate-900">${escapeHtml(t.responsable || '—')}</td>
+              <td class="py-2.5 px-3 whitespace-nowrap font-bold text-slate-800">${escapeHtml(t.origen)}</td>
+              <td class="py-2.5 px-3 whitespace-nowrap font-bold text-sky-700">${escapeHtml(t.destino)}</td>
+              <td class="py-2.5 px-3 text-right font-extrabold text-slate-900 tabular-nums">${Number(t.cantidad) || 0}</td>
+              <td class="py-2.5 px-3 text-xs text-slate-600">${escapeHtml(t.motivo || '—')}</td>
+            </tr>
+          `)
+          .join('');
+      }
+
+      function renderizarConfiguracionLotes() {
+        const cont = document.getElementById('lista-lotes-config');
+        if (!cont) return;
+
+        const tarjetas = [];
+        for (let i = 1; i <= NUM_SALAS; i++) {
+          const sala = `Sala ${i}`;
+          const lote = state.lotesCatalogo?.[sala] || null;
+          const m = calcularMetricasSala(sala);
+
+          if (!lote) {
+            tarjetas.push(`
+              <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/80 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm font-extrabold text-slate-900">${sala}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 text-slate-700">Sin lote</span>
+                </div>
+                <p class="text-xs text-slate-500">
+                  Parideras diligenciadas: <strong>${m.okCount} / ${NUM_PARIDERAS}</strong> · Total físico: <strong>${m.totalLechones}</strong>
+                </p>
+                <p class="text-[11px] text-slate-400">
+                  Puedes crear su lote desde <em>2. Subir Inventario / Lote</em>.
+                </p>
+              </div>
+            `);
+          } else {
+            tarjetas.push(`
+              <div class="p-4 rounded-xl border border-slate-200 bg-white space-y-3 shadow-2xs">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm font-extrabold text-slate-900">${sala}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-sky-50 text-sky-700 border border-sky-200">Lote activo</span>
+                </div>
+                <div class="text-xs text-slate-600 space-y-0.5">
+                  <p>NV inicial: <strong>${Number(lote.nvInicial ?? lote.nv) || 0}</strong> · NV actual: <strong>${Number(lote.nv) || 0}</strong></p>
+                  <p>MTL acumulado: <strong>${Number(lote.mtl) || 0}</strong> · A comparar: <strong>${m.cantidadComparar}</strong></p>
+                  <p class="text-[11px] text-slate-400">Registrado: ${escapeHtml(lote.creadoEn || '—')}</p>
+                </div>
+                <div class="space-y-2 pt-1 border-t border-slate-100">
+                  <label class="block text-[11px] font-bold text-slate-600">Código de Lote</label>
+                  <input type="text" data-lote-input="${sala}" value="${escapeHtml(lote.lote)}" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-extrabold text-slate-900 focus:outline-none focus:border-sky-600" />
+                  <div class="flex items-center gap-2 pt-1">
+                    <button type="button" data-action="renombrar-lote" data-sala="${sala}" class="flex-1 py-1.5 px-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
+                      Guardar Lote
+                    </button>
+                    <button type="button" data-action="eliminar-lote" data-sala="${sala}" class="py-1.5 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition">
+                      Eliminar
+                    </button>
+                  </div>
+                </div>
+              </div>
+            `);
+          }
+        }
+
+        cont.innerHTML = tarjetas.join('');
+      }
+
+      function configurarEventos() {
+        const backdrop = document.getElementById('drawer-backdrop');
+        const btnAbrir = document.getElementById('btn-abrir-menu');
+        const btnCerrar = document.getElementById('btn-cerrar-menu');
+
+        const abrirMenu = () => {
+          if (backdrop) {
+            backdrop.classList.remove('hidden');
+            requestAnimationFrame(() => backdrop.classList.add('open'));
+          }
+        };
+
+        const cerrarMenu = () => {
+          if (backdrop) {
+            backdrop.classList.remove('open');
+            setTimeout(() => backdrop.classList.add('hidden'), 220);
+          }
+        };
+
+        btnAbrir?.addEventListener('click', abrirMenu);
+        btnCerrar?.addEventListener('click', cerrarMenu);
+        backdrop?.addEventListener('click', (e) => {
+          if (e.target === backdrop) cerrarMenu();
+        });
+
+        document.querySelectorAll('.nav-view-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const vista = btn.dataset.view;
+            if (vista) cambiarVista(vista);
+            cerrarMenu();
+          });
+        });
+
+        document.getElementById('menu-sala-select')?.addEventListener('change', (e) => {
+          cambiarSalaActiva(e.target.value);
+          cerrarMenu();
+        });
+
+        document.getElementById('sala-rapida-select')?.addEventListener('change', (e) => {
+          cambiarSalaActiva(e.target.value);
+        });
+
+        document.getElementById('btn-poner-ceros')?.addEventListener('click', () => {
+          const arr = state.pariderasPorSala[state.salaActiva] || Array(NUM_PARIDERAS).fill('');
+          let modificadas = 0;
+          for (let i = 0; i < NUM_PARIDERAS; i++) {
+            const raw = String(arr[i] ?? '').trim();
+            if (raw === '' || Number.isNaN(Number(raw)) || !Number.isInteger(Number(raw)) || Number(raw) < 0) {
+              arr[i] = '0';
+              modificadas++;
+            }
+          }
+          state.pariderasPorSala[state.salaActiva] = arr;
+          guardarEstado();
+          renderizarGrillaParideras();
+          recalcularTodo();
+          mostrarToast(
+            modificadas > 0 ? `${modificadas} paridera(s) vacía(s) marcadas en 0.` : 'No había parideras vacías.',
+            'info'
+          );
+        });
+
+        ['subir-sala', 'subir-lote', 'subir-nv', 'subir-mtl'].forEach((id) => {
+          document.getElementById(id)?.addEventListener('input', previsualizarSubida);
+          document.getElementById(id)?.addEventListener('change', previsualizarSubida);
+        });
+
+        document.getElementById('form-subir-inventario')?.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const sala = document.getElementById('subir-sala')?.value || state.salaActiva;
+          const loteInput = (document.getElementById('subir-lote')?.value || '').trim();
+          const nvVal = Math.max(0, parseInt(document.getElementById('subir-nv')?.value || '0', 10) || 0);
+          const mtlVal = Math.max(0, parseInt(document.getElementById('subir-mtl')?.value || '0', 10) || 0);
+
+          const loteExistenteEnSala = obtenerLoteDeSala(sala);
+          const loteExistentePorCodigo = buscarLotePorCodigo(loteInput);
+          const loteRegistrado = loteExistenteEnSala || loteExistentePorCodigo;
+
+          if (loteRegistrado) {
+            if (loteExistenteEnSala && loteInput && loteInput.toLowerCase() !== String(loteExistenteEnSala.lote).toLowerCase()) {
+              mostrarToast(
+                `${sala} ya tiene el lote activo "${loteExistenteEnSala.lote}". Solo puede haber 1 lote por sala.`,
+                'error'
+              );
+              return;
+            }
+            const mtlPrevio = Number(loteRegistrado.mtl) || 0;
+            const nuevoMtl = mtlPrevio + mtlVal;
+            const nvFijoLote = Number(loteRegistrado.nv) || 0;
+
+            loteRegistrado.mtl = nuevoMtl;
+            loteRegistrado.actualizadoEn = formatearFechaHora();
+
+            const salaDestino = loteRegistrado.sala || sala;
+            state.salaActiva = salaDestino;
+            state.loteActual = loteRegistrado.lote;
+            state.nv = nvFijoLote;
+            state.mtl = nuevoMtl;
+
+            guardarEstado();
+            sincronizarCamposDesdeEstado();
+            renderizarGrillaParideras();
+            recalcularTodo();
+            previsualizarSubida();
+            mostrarToast(`MTL actualizado en ${salaDestino} (Lote ${loteRegistrado.lote} · NV inicial: ${loteRegistrado.nvInicial ?? nvFijoLote} · MTL: ${nuevoMtl}).`, 'success');
+            return;
+          }
+
+          if (!loteInput) {
+            mostrarToast('Escribe el numero del lote .', 'warning');
+            return;
+          }
+
+          const nuevoLote = {
+            sala,
+            lote: loteInput,
+            nvInicial: nvVal,
+            nv: nvVal,
+            mtl: mtlVal,
+            creadoEn: formatearFechaHora(),
+            actualizadoEn: formatearFechaHora()
+          };
+
+          state.lotesCatalogo[sala] = nuevoLote;
+          state.salaActiva = sala;
+          state.loteActual = loteInput;
+          state.nv = nvVal;
+          state.mtl = mtlVal;
+
+          guardarEstado();
+          sincronizarCamposDesdeEstado();
+          renderizarGrillaParideras();
+          recalcularTodo();
+          previsualizarSubida();
+          mostrarToast(`Lote "${loteInput}" creado en ${sala} con NV inicial ${nvVal}.`, 'success');
+        });
+
+        document.getElementById('form-traslado')?.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const origen = document.getElementById('traslado-origen')?.value || '';
+          const destino = document.getElementById('traslado-destino')?.value || '';
+          const cantidad = parseInt(document.getElementById('traslado-cantidad')?.value || '0', 10) || 0;
+          const responsable = (document.getElementById('traslado-responsable')?.value || '').trim();
+          const motivo = (document.getElementById('traslado-motivo')?.value || '').trim();
+
+          if (!origen || !destino || origen === destino) {
+            mostrarToast('Selecciona una sala de origen y una sala de destino diferentes.', 'warning');
+            return;
+          }
+          if (cantidad <= 0) {
+            mostrarToast('Ingresa una cantidad de lechones mayor a 0.', 'warning');
+            return;
+          }
+
+          if (state.lotesCatalogo[origen]) {
+            state.lotesCatalogo[origen].nv = Math.max(0, (Number(state.lotesCatalogo[origen].nv) || 0) - cantidad);
+          }
+          if (state.lotesCatalogo[destino]) {
+            state.lotesCatalogo[destino].nv = Math.max(0, (Number(state.lotesCatalogo[destino].nv) || 0) + cantidad);
+          }
+
+          state.traslados.unshift({
+            id: `tras_${Date.now()}`,
+            fechaHora: formatearFechaHora(),
+            origen,
+            destino,
+            cantidad,
+            responsable: responsable || 'Operario',
+            motivo
+          });
+
+          guardarEstado();
+          const cantInput = document.getElementById('traslado-cantidad');
+          const motInput = document.getElementById('traslado-motivo');
+          if (cantInput) cantInput.value = '';
+          if (motInput) motInput.value = '';
+
+          sincronizarCamposDesdeEstado();
+          renderizarGrillaParideras();
+          recalcularTodo();
+          previsualizarSubida();
+          renderizarTraslados();
+          cerrarMenu();
+          mostrarToast(`Traslado de ${cantidad} lechones de ${origen} a ${destino} registrado.`, 'success');
+        });
+
+        document.getElementById('form-cierre')?.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const m = calcularMetricasSala(state.salaActiva);
+
+          if (m.vaciasCount > 0) {
+            mostrarToast(
+              `Hay ${m.vaciasCount} paridera(s) vacía(s) o sin dato en ${state.salaActiva}. Complétalas antes de cerrar.`,
+              'error'
+            );
+            return;
+          }
+
+          const respEl = document.getElementById('responsable-cierre-input');
+          const obsEl = document.getElementById('observacion-cierre-input');
+          const responsable = (respEl?.value || '').trim();
+          const observacion = (obsEl?.value || '').trim();
+
+          if (!responsable) {
+            mostrarToast('Digita el nombre del responsable de inventario para realizar el cierre.', 'warning');
+            respEl?.focus();
+            return;
+          }
+
+          const trasladosSala = state.traslados
+            .filter((t) => t.origen === state.salaActiva || t.destino === state.salaActiva)
+            .map((t) => `${t.origen} → ${t.destino}: ${t.cantidad}`);
+
+          const obsCompleta = trasladosSala.length
+            ? `Traslados: ${trasladosSala.join(' | ')}${observacion ? ` · ${observacion}` : ''}`
+            : (observacion || '—');
+
+          const estadoTexto =
+            m.diferencia === 0
+              ? 'Completo '
+              : `Con diferencia (${m.diferencia > 0 ? `+${m.diferencia}` : m.diferencia})`;
+
+          state.cierres.unshift({
+            id: `cierre_${Date.now()}`,
+            fechaHora: formatearFechaHora(),
+            responsable,
+            sala: state.salaActiva,
+            loteActual: m.lote,
+            nv: m.nv,
+            mtl: m.mtl,
+            cantidadComparar: m.cantidadComparar,
+            saldoConteo: m.totalLechones,
+            diferencia: m.diferencia,
+            estado: estadoTexto,
+            observacion: obsCompleta,
+            pariderasSnapshot: [...(state.pariderasPorSala[state.salaActiva] || [])]
+          });
+
+          state.pariderasPorSala[state.salaActiva] = Array(NUM_PARIDERAS).fill('');
+          guardarEstado();
+          if (obsEl) obsEl.value = '';
+          renderizarGrillaParideras();
+          recalcularTodo();
+          renderizarHistorial();
+          mostrarToast(`Cierre de ${state.salaActiva} guardado por ${responsable}.`, 'success');
+        });
+
+        document.getElementById('historial-cierres-tbody')?.addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-action="descargar-cierre"][data-idx]');
+          if (!btn) return;
+          const idx = parseInt(btn.dataset.idx || '-1', 10);
+          if (idx >= 0) descargarCierreHistorialXLS(idx);
+        });
+
+        document.getElementById('lista-lotes-config')?.addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-action][data-sala]');
+          if (!btn) return;
+          const action = btn.dataset.action;
+          const sala = btn.dataset.sala;
+          if (!sala || !state.lotesCatalogo[sala]) return;
+
+          if (action === 'renombrar-lote') {
+            const input = document.querySelector(`input[data-lote-input="${sala}"]`);
+            const nuevoNombre = (input?.value || '').trim();
+            if (!nuevoNombre) {
+              mostrarToast('El Numero del lote no puede quedar vacío.', 'warning');
+              return;
+            }
+            state.lotesCatalogo[sala].lote = nuevoNombre;
+            state.lotesCatalogo[sala].actualizadoEn = formatearFechaHora();
+            if (state.salaActiva === sala) state.loteActual = nuevoNombre;
+            guardarEstado();
+            sincronizarCamposDesdeEstado();
+            renderizarGrillaParideras();
+            renderizarConfiguracionLotes();
+            mostrarToast(`Lote de ${sala} actualizado a "${nuevoNombre}".`, 'success');
+          } else if (action === 'eliminar-lote') {
+            delete state.lotesCatalogo[sala];
+            if (state.salaActiva === sala) {
+              state.loteActual = '';
+              state.nv = 0;
+              state.mtl = 0;
+            }
+            guardarEstado();
+            sincronizarCamposDesdeEstado();
+            renderizarGrillaParideras();
+            recalcularTodo();
+            renderizarConfiguracionLotes();
+            mostrarToast(`Lote eliminado de ${sala}.`, 'info');
+          }
+        });
+
+        document.getElementById('btn-limpiar-todo')?.addEventListener('click', () => {
+          state = crearEstadoInicial();
+          guardarEstado();
+          poblarSelectoresSalas();
+          sincronizarCamposDesdeEstado();
+          renderizarGrillaParideras();
+          recalcularTodo();
+          renderizarHistorial();
+          renderizarConfiguracionLotes();
+          previsualizarSubida();
+          mostrarToast('Todos los datos se limpiaron correctamente.', 'info');
+        });
+
+        document.getElementById('btn-descargar-maternidad')?.addEventListener('click', () => {
+          descargarInventarioMaternidad();
+          cerrarMenu();
+        });
+
+        document.getElementById('btn-cerrar-corte-maternidad')?.addEventListener('click', () => {
+          cerrarCorteMaternidad();
+          cerrarMenu();
+        });
+
+        document.getElementById('btn-descargar-sala')?.addEventListener('click', () => {
+          descargarSalaActual();
+          cerrarMenu();
+        });
+
+        document.getElementById('btn-exportar-json')?.addEventListener('click', () => {
+          exportarRespaldoJSON();
+          cerrarMenu();
+        });
+
+        document.getElementById('btn-exportar-csv')?.addEventListener('click', exportarCierresCSV);
+
+        window.addEventListener('online', actualizarEstadoConexion);
+        window.addEventListener('offline', actualizarEstadoConexion);
+      }
+
+      if ('Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission().catch(() => {});
+      }
+
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch((err) => {
+            console.error('Error al registrar Service Worker:', err);
+          });
+        });
+      }
+
+      poblarSelectoresSalas();
+      sincronizarCamposDesdeEstado();
+      renderizarGrillaParideras();
+      recalcularTodo();
+      previsualizarSubida();
+      renderizarHistorial();
+      renderizarTraslados();
+      renderizarConfiguracionLotes();
+      configurarEventos();
+      actualizarRelojEnVivo();
+      actualizarEstadoConexion();
+      setInterval(actualizarRelojEnVivo, 1000);
+    })();
+  </script>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+    import { getFirestore, doc, setDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCrAjR6giRZhMxzgKlKr6idOzgtPYEBaqc",
+      authDomain: "proyecto-s1-59e78.firebaseapp.com",
+      projectId: "proyecto-s1-59e78",
+      storageBucket: "proyecto-s1-59e78.firebasestorage.app",
+      messagingSenderId: "543480880956",
+      appId: "1:543480880956:web:f263ba6d55e1babaaac839"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const docRef = doc(db, 'maternidad_s1', 'estado_principal');
+
+    window.__maternidadFirestoreSync = {
+      async pushState(currentState) {
+        if (!navigator.onLine) return;
+        try {
+          const payload = {
+            loteActual: currentState.loteActual || '',
+            nv: Number(currentState.nv) || 0,
+            mtl: Number(currentState.mtl) || 0,
+            lotesCatalogo: currentState.lotesCatalogo || {},
+            pariderasPorSala: currentState.pariderasPorSala || {},
+            traslados: currentState.traslados || [],
+            cierres: currentState.cierres || [],
+            updatedAt: Number(currentState.updatedAt) || Date.now()
+          };
+          await setDoc(docRef, payload, { merge: true });
+        } catch (err) {
+          console.error('Error sincronizando con Firestore:', err);
+        }
+      }
+    };
+
+    onSnapshot(docRef, (snap) => {
+      if (!snap.exists()) return;
+      const data = snap.data();
+      if (typeof window.__maternidadApplyRemoteState === 'function') {
+        window.__maternidadApplyRemoteState(data);
+      }
+    });
+  </script>
+</body>
+</html>
